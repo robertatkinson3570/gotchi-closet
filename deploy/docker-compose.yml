@@ -45,9 +45,18 @@ services:
   # float. Not published to the host (no ports:) — only the autorenew app reaches it over the
   # compose network at http://alto:3000. EntryPoint v0.7.
   alto:
-    image: ghcr.io/pimlicolabs/alto:latest
+    # Pinned to the build that was :latest on the VPS (2026-08-18), so a deploy cannot pull a
+    # bundler with different startup behaviour.
+    image: ghcr.io/pimlicolabs/alto@sha256:f2661042aadefc6a4fc9c5826a14404f574c7ef2de76bdf83fe6a0829137b3c5
     container_name: gotchicloset-alto
-    restart: unless-stopped
+    # Opt-in: a plain `up -d` (the deploy) does not start the bundler. Start it by hand with
+    # `docker compose -p gotchicloset -f deploy/docker-compose.yml --profile bundler up -d --no-deps alto`.
+    # On start it may send a transaction from the executor key (deploy-simulations-contract
+    # defaults to true).
+    profiles: ["bundler"]
+    # Capped: with an empty key Alto exits at once, and `unless-stopped` restarted it 83,000
+    # times (Sept-Dec 2026) until the host limited the VPS CPU.
+    restart: on-failure:5
     command:
       - "--entrypoints"
       - "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
